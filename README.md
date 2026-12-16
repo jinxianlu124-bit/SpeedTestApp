@@ -13,7 +13,7 @@
 
 仓库已带工作流 [`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml)，每次推送到 `main` 或手动触发都会自动：
 
-1. 在 `macos-15`（Xcode 16.x）上选最新 Xcode；
+1. 在 `macos-15-intel`（Intel 标准池，Xcode 16.x）上选最新 Xcode；
 2. `xcodebuild` 编译 Release（关闭签名，产出未签名 `.app`），构建时通过 `TL_SHARE_CODE="${{ secrets.TL_SHARE_CODE }}"` 把仓库 Secret 注入 Info.plist 的 `TLShareCode`；
 3. 打包成 `TrafficLab-iOS-1.0.2-build102-unsigned.ipa`；
 4. 上传到 Actions Artifacts，并更新滚动发布页 **Releases → `ios-latest`**；
