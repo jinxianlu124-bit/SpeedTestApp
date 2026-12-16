@@ -1,19 +1,19 @@
 [
   {
     "id": "cmcc-aliyun-hz",
-    "name": "移动 · 阿里云杭州",
+    "name": "移动 · 中科大镜像",
     "operator": "cmcc",
-    "region": "浙江 杭州",
-    "downloadUrl": "https://mirrors.aliyun.com/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
+    "region": "安徽 合肥",
+    "downloadUrl": "https://mirrors.ustc.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "builtin": true,
     "enabled": true
   },
   {
     "id": "cmcc-aliyun-bj",
-    "name": "移动 · 阿里云北京",
+    "name": "移动 · 上海交大镜像",
     "operator": "cmcc",
-    "region": "北京",
-    "downloadUrl": "https://mirrors.aliyun.com/ubuntu-releases/20.04/ubuntu-20.04.6-desktop-amd64.iso",
+    "region": "上海",
+    "downloadUrl": "https://mirror.sjtu.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "builtin": true,
     "enabled": true
   },
@@ -28,37 +28,37 @@
   },
   {
     "id": "cucc-ustc-hf",
-    "name": "联通 · 中科大合肥",
+    "name": "联通 · 南京大学镜像",
     "operator": "cucc",
-    "region": "安徽 合肥",
-    "downloadUrl": "https://mirrors.ustc.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
+    "region": "江苏 南京",
+    "downloadUrl": "https://mirrors.nju.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "builtin": true,
     "enabled": true
   },
   {
     "id": "ctcc-163-gz",
-    "name": "电信 · 网易 163",
+    "name": "电信 · 北京大学镜像",
     "operator": "ctcc",
-    "region": "广东 广州",
-    "downloadUrl": "https://mirrors.163.com/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
+    "region": "北京",
+    "downloadUrl": "https://mirrors.pku.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "builtin": true,
     "enabled": true
   },
   {
     "id": "cbn-cf-hk",
-    "name": "广电 · Cloudflare",
+    "name": "广电 · 华中科大镜像",
     "operator": "cbn",
-    "region": "境外 香港",
-    "downloadUrl": "https://speed.cloudflare.com/__down?bytes=104857600",
+    "region": "湖北 武汉",
+    "downloadUrl": "https://mirrors.hust.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "builtin": true,
     "enabled": true
   },
   {
     "id": "other-huawei-cloud",
-    "name": "其他 · 华为云镜像",
+    "name": "其他 · 北外镜像",
     "operator": "other",
-    "region": "全国",
-    "downloadUrl": "https://mirrors.huaweicloud.com/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
+    "region": "北京",
+    "downloadUrl": "https://mirrors.bfsu.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "builtin": true,
     "enabled": true
   },
@@ -67,7 +67,7 @@
     "name": "演示 · 上下行双跑",
     "operator": "other",
     "region": "公网端点",
-    "downloadUrl": "https://speed.cloudflare.com/__down?bytes=104857600",
+    "downloadUrl": "https://mirrors.ustc.edu.cn/ubuntu-releases/22.04/ubuntu-22.04.5-desktop-amd64.iso",
     "uploadUrl": "https://trafficlab-upload.app.workbuddy.host/upload?sharecode=BA5VVZVFQQ",
     "builtin": true,
     "enabled": true

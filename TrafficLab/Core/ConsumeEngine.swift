@@ -98,7 +98,14 @@ final class ConsumeEngine: ObservableObject {
     private func startPumps() {
         guard let node else { return }
         guard let downloadURL = URL(string: node.downloadUrl) else { return }
-        pump.startDownload(url: downloadURL, threads: config.threads)
+        // 下载泵失败时把原因显示在状态栏，避免界面只停在 0.0 MB 让人干等
+        let onError: @Sendable (String) -> Void = { [weak self] msg in
+            Task { @MainActor [weak self] in
+                guard let self, self.state.phase == .running, self.pump.total == 0 else { return }
+                self.state.message = "连接失败：\(msg)，请换一个节点"
+            }
+        }
+        pump.startDownload(url: downloadURL, threads: config.threads, onError: onError)
         if config.doUpload, let up = node.uploadUrl, !up.isEmpty, let uploadURL = URL(string: up) {
             pump.startUpload(url: uploadURL, threads: config.threads)
         }
@@ -137,6 +144,9 @@ final class ConsumeEngine: ObservableObject {
         state.currentMbps = instant
         state.avgMbps = avgOf(total)
         state.peakMbps = peakMbps
+        if total > 0 && state.message.hasPrefix("连接失败") {
+            state.message = config.targetBytes > 0 ? "正在消耗，到达目标自动停止" : "正在消耗，手动结束才停"
+        }
 
         if config.targetBytes > 0 && total >= config.targetBytes {
             pump.stopAll()

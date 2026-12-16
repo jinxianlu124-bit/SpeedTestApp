@@ -33,6 +33,7 @@ final class DownloadPump: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     private let baseURL: URL
     private let threads: Int
     private let chunkBytes: Int64 = 8 * 1024 * 1024
+    private let onError: @Sendable (String) -> Void
 
     private let queue = DispatchQueue(label: "com.trafficlab.download.pump")
     private var session: URLSession?
@@ -40,10 +41,12 @@ final class DownloadPump: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     private var generation = 0
     private var slot = 0
 
-    init(counter: TrafficCounter, url: URL, threads: Int) {
+    init(counter: TrafficCounter, url: URL, threads: Int,
+         onError: @escaping @Sendable (String) -> Void = { _ in }) {
         self.counter = counter
         self.baseURL = url
         self.threads = min(max(threads, 1), 32)
+        self.onError = onError
         super.init()
     }
 
@@ -91,6 +94,17 @@ final class DownloadPump: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         task.resume()
     }
 
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+                    didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            onError("HTTP \(http.statusCode)")
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         counter.add(data.count)
     }
@@ -98,6 +112,12 @@ final class DownloadPump: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         queue.async { [weak self] in
             guard let self, self.running else { return }
+            if let error {
+                let ns = error as NSError
+                if !(ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled) {
+                    self.onError(error.localizedDescription)
+                }
+            }
             let gen = self.generation
             self.queue.asyncAfter(deadline: .now() + 0.03) { [weak self] in
                 guard let self, self.running, self.generation == gen else { return }
@@ -206,9 +226,9 @@ final class TrafficPump: @unchecked Sendable {
 
     var total: Int64 { counter.total }
 
-    func startDownload(url: URL, threads: Int) {
+    func startDownload(url: URL, threads: Int, onError: @escaping @Sendable (String) -> Void = { _ in }) {
         stopDownload()
-        let p = DownloadPump(counter: counter, url: url, threads: threads)
+        let p = DownloadPump(counter: counter, url: url, threads: threads, onError: onError)
         download = p
         p.start()
     }
