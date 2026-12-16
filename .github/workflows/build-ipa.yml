@@ -1,0 +1,159 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|iphonesimulator" || true
+
+      - name: Generate app icon
+        run: |
+          set -euo pipefail
+          # 图标由脚本生成（仓库里不放二进制）；Pillow 装在临时 venv，避免污染系统 Python
+          python3 -m venv .icon-venv
+          . .icon-venv/bin/activate
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet pillow
+          python scripts/make_icon.py
+
+      - name: Build (unsigned, Release)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project TrafficLab.xcodeproj \
+            -scheme TrafficLab \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build.log
+
+      - name: Package IPA
+        id: pkg
+        run: |
+          set -euo pipefail
+          APP="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          if [ -z "$APP" ] || [ ! -d "$APP" ]; then
+            echo "::error::未找到构建产物 .app"
+            exit 1
+          fi
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")"
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
+          IPA="TrafficLab-iOS-${VERSION}-build${BUILD}-unsigned.ipa"
+
+          rm -rf Payload "$IPA"
+          mkdir -p Payload
+          cp -R "$APP" Payload/TrafficLab.app
+          xattr -cr Payload 2>/dev/null || true
+          zip -qry "$IPA" Payload
+
+          SIZE_BYTES="$(stat -f%z "$IPA")"
+          SHA256="$(shasum -a 256 "$IPA" | awk '{print $1}')"
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          ls -lh "$IPA"
+
+          {
+            echo "## 构建结果"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| 产物 | \`$IPA\` |"
+            echo "| 版本 | $VERSION (Build $BUILD) |"
+            echo "| 大小 | $SIZE_BYTES 字节 |"
+            echo "| SHA-256 | \`$SHA256\` |"
+            echo ""
+            echo "> 未签名 IPA：需用 AltStore / Sideloadly / ESign 等工具重签后安装。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrafficLab-iOS-${{ steps.pkg.outputs.version }}-build${{ steps.pkg.outputs.build }}
+          path: ${{ steps.pkg.outputs.ipa }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish rolling release (ios-latest)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          IPA="${{ steps.pkg.outputs.ipa }}"
+          TAG="ios-latest"
+          NOTES="TrafficLab iOS 最新构建（未签名 IPA，需自行重签）
+
+          - 版本：${{ steps.pkg.outputs.version }} (Build ${{ steps.pkg.outputs.build }})
+          - 大小：${{ steps.pkg.outputs.size }} 字节
+          - SHA-256：\`${{ steps.pkg.outputs.sha256 }}\`
+          - 提交：\`${GITHUB_SHA}\`
+
+          安装：下载后用 AltStore / Sideloadly / ESign 等工具，用自己的 Apple ID 重签后侧载到 iPhone。"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "TrafficLab iOS 最新构建（未签名 IPA）" --notes "$NOTES" --prerelease
+            gh release upload "$TAG" "$IPA" --clobber
+          else
+            gh release create "$TAG" "$IPA" --title "TrafficLab iOS 最新构建（未签名 IPA）" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          fi
+
+      - name: Report failure as issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          LOG="failure.log"
+          : > "$LOG"
+          if [ -f build.log ]; then
+            tail -c 30000 build.log >> "$LOG" || true
+          fi
+          # build.log 里通常有报错行，单独摘一份方便定位
+          if [ -f build.log ]; then
+            echo "" >> "$LOG"
+            echo "===== error lines =====" >> "$LOG"
+            grep -nE "error:|fatal error:|error: |BUILD FAILED|The following build commands failed" build.log | tail -n 80 >> "$LOG" || true
+          fi
+          {
+            echo "Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo ""
+            echo '```'
+            cat "$LOG"
+            echo '```'
+          } > body.md
+          gh issue create \
+            --title "iOS 构建失败 #${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
+            --body-file body.md || true
