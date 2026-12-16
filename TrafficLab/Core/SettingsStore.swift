@@ -16,13 +16,44 @@ final class SettingsStore {
         static let flagPrefix = "tl_flag_"
     }
 
-    // MARK: 内置服务端点（与安卓版一致）
+    // MARK: 内置服务端点
 
+    /// 服务端域名是公开信息；访问密钥（sharecode）不再写进仓库。
+    /// 构建时由 CI 通过仓库 Secret `TL_SHARE_CODE` 注入 Info.plist 的 `TLShareCode`。
+    /// 本地构建 / 未配置 Secret 时为空字符串，此时内置云端端点自动停用，
+    /// 可在「设置」里手动填写自己的 nodes.json / version.json 地址，节点上传地址也可自带密钥。
     static let baseURL = "https://trafficlab-upload.app.workbuddy.host"
-    static let sharecode = "BA5VVZVFQQ"
-    static let defaultUpdateURL = "\(baseURL)/version.json?sharecode=\(sharecode)"
-    static let defaultNodesURL = "\(baseURL)/nodes.json?sharecode=\(sharecode)"
-    static let ipURL = "\(baseURL)/ip?sharecode=\(sharecode)"
+
+    static var shareCode: String {
+        ((Bundle.main.object(forInfoDictionaryKey: "TLShareCode") as? String) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 是否注入了内置云端密钥
+    static var hasBuiltinEndpoints: Bool { !shareCode.isEmpty }
+
+    static var defaultUpdateURL: String {
+        hasBuiltinEndpoints ? "\(baseURL)/version.json?sharecode=\(shareCode)" : ""
+    }
+
+    static var defaultNodesURL: String {
+        hasBuiltinEndpoints ? "\(baseURL)/nodes.json?sharecode=\(shareCode)" : ""
+    }
+
+    /// 公网 IP 归属查询地址；未注入密钥时为 nil，探测自动跳过自家服务端兜底
+    static var ipURL: String? {
+        hasBuiltinEndpoints ? "\(baseURL)/ip?sharecode=\(shareCode)" : nil
+    }
+
+    /// 节点里只存裸上传地址（如 `…/upload`），运行时若指向内置服务端且未带密钥，自动补 `sharecode`。
+    static func resolveUploadURL(_ raw: String) -> String {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return "" }
+        if hasBuiltinEndpoints, s.hasPrefix(baseURL), !s.contains("sharecode=") {
+            return s + (s.contains("?") ? "&" : "?") + "sharecode=\(shareCode)"
+        }
+        return s
+    }
 
     // MARK: 配置项
 

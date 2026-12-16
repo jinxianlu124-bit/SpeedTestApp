@@ -10,9 +10,6 @@ body.md
 Payload/
 *.ipa
 
-# 图标由 scripts/make_icon.py 生成，避免二进制入库
-TrafficLab/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
-
 # Python
 .icon-venv/
 __pycache__/

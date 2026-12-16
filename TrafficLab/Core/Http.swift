@@ -20,7 +20,7 @@ enum HttpError: LocalizedError {
 /// 极简 HTTP 工具，不引入第三方依赖。
 enum Http {
 
-    static let userAgent = "TrafficLab-iOS/1.0.1"
+    static let userAgent = "TrafficLab-iOS/1.0.2"
 
     static func getString(
         _ url: URL,

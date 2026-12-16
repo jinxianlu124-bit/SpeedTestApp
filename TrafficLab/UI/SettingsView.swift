@@ -76,8 +76,10 @@ struct SettingsView: View {
                         updateUrl = SettingsStore.defaultUpdateURL
                     }
                     .font(.system(size: 12, weight: .semibold))
+                    .disabled(!SettingsStore.hasBuiltinEndpoints)
+                    .opacity(SettingsStore.hasBuiltinEndpoints ? 1 : 0.4)
                 }
-                TextField(SettingsStore.defaultUpdateURL, text: $updateUrl)
+                TextField(SettingsStore.hasBuiltinEndpoints ? SettingsStore.defaultUpdateURL : "https://example.com/version.json", text: $updateUrl)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -87,7 +89,9 @@ struct SettingsView: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color(.tertiarySystemFill))
                     )
-                Text(updateUrl.trimmingCharacters(in: .whitespaces).isEmpty ? "留空即使用内置升级源" : "内置源已预填，改了就要自己保证可访问")
+                Text(updateUrl.trimmingCharacters(in: .whitespaces).isEmpty
+                     ? (SettingsStore.hasBuiltinEndpoints ? "留空即使用内置升级源" : "当前构建未注入内置密钥，请填写自己的升级检查地址")
+                     : "内置源已预填，改了就要自己保证可访问")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }

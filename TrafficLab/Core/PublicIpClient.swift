@@ -85,7 +85,7 @@ enum PublicIpClient {
     ]
 
     /// 依次尝试多个探测源，任一成功即返回；全部失败才抛异常，异常里带上每个源的失败原因。
-    static func fetch(serverURL: String = SettingsStore.ipURL, timeout: TimeInterval = 6) async throws -> IpProfile {
+    static func fetch(serverURL: String? = SettingsStore.ipURL, timeout: TimeInterval = 6) async throws -> IpProfile {
         var errors: [String] = []
 
         do {
@@ -173,7 +173,7 @@ enum PublicIpClient {
     }
 
     /// 源二 / 三：只返回纯 IP（或 {"ip":...}），归属交给自家服务端反查
-    private static func fromPlainIp(name: String, urlString: String, serverURL: String, timeout: TimeInterval) async throws -> IpProfile {
+    private static func fromPlainIp(name: String, urlString: String, serverURL: String?, timeout: TimeInterval) async throws -> IpProfile {
         guard let url = URL(string: urlString) else { throw HttpError.badURL }
         let text = try await Http.getString(url, timeout: timeout, headers: probeHeaders)
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,7 +226,10 @@ enum PublicIpClient {
     }
 
     /// 兜底：服务端按请求来源判断，可能不准
-    private static func fromServer(_ urlString: String, timeout: TimeInterval) async throws -> IpProfile {
+    private static func fromServer(_ urlString: String?, timeout: TimeInterval) async throws -> IpProfile {
+        guard let urlString, !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw NSError(domain: "trafficlab.ip", code: 18, userInfo: [NSLocalizedDescriptionKey: "未配置内置服务端密钥，跳过"])
+        }
         let busted = Http.withBuster(urlString, key: "t", value: "\(Int(Date().timeIntervalSince1970 * 1000))")
         guard let url = URL(string: busted) else { throw HttpError.badURL }
         let text = try await Http.getString(url, timeout: timeout, headers: probeHeaders)
@@ -244,9 +247,9 @@ enum PublicIpClient {
     }
 
     /// 拿到 IP 后请自家服务端查归属（query 模式，不看请求来源）
-    private static func enrich(ip: String, serverURL: String, timeout: TimeInterval, name: String) async throws -> IpProfile {
+    private static func enrich(ip: String, serverURL: String?, timeout: TimeInterval, name: String) async throws -> IpProfile {
         var base = IpProfile(ip: ip, lookup: "fail", source: name)
-        if let url = URL(string: Http.withBuster(serverURL, key: "query", value: ip)) {
+        if let serverURL, let url = URL(string: Http.withBuster(serverURL, key: "query", value: ip)) {
             let busted = Http.withBuster(url, key: "t", value: "\(Int(Date().timeIntervalSince1970 * 1000))")
             if let text = try? await Http.getString(busted, timeout: timeout, headers: probeHeaders),
                let data = text.data(using: .utf8),

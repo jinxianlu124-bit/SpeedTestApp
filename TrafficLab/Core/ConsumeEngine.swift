@@ -24,6 +24,8 @@ final class ConsumeEngine: ObservableObject {
     private var epoch = 0
     private var lastTickAt = Date()
     private var lastTickBytes: Int64 = 0
+    /// 最近一次上行失败时间，用于短暂提示后恢复为正常文案
+    private var lastUploadErrorAt: Date?
 
     init(records: RecordStore) {
         self.records = records
@@ -98,17 +100,39 @@ final class ConsumeEngine: ObservableObject {
     private func startPumps() {
         guard let node else { return }
         guard let downloadURL = URL(string: node.downloadUrl) else { return }
-        // 下载泵失败时把原因显示在状态栏，避免界面只停在 0.0 MB 让人干等
+
+        // 下载失败：把原因显示在状态栏，避免界面只停在 0.0 MB 让人干等
         let onError: @Sendable (String) -> Void = { [weak self] msg in
             Task { @MainActor [weak self] in
                 guard let self, self.state.phase == .running, self.pump.total == 0 else { return }
                 self.state.message = "连接失败：\(msg)，请换一个节点"
             }
         }
-        pump.startDownload(url: downloadURL, threads: config.threads, onError: onError)
-        if config.doUpload, let up = node.uploadUrl, !up.isEmpty, let uploadURL = URL(string: up) {
-            pump.startUpload(url: uploadURL, threads: config.threads)
+        // 下载连续失败达到阈值：不再空转，直接结束本轮并说明原因
+        let onFatal: @Sendable (String) -> Void = { [weak self] msg in
+            Task { @MainActor [weak self] in
+                guard let self, self.state.phase == .running, self.pump.total == 0 else { return }
+                self.finish(reason: "下载失败（\(msg)），请检查节点或更换节点")
+            }
         }
+        pump.startDownload(url: downloadURL, threads: config.threads, onError: onError, onFatal: onFatal)
+
+        // 上行失败（服务端返回非 2xx 等）：短暂提示，不计入流量
+        let onUploadError: @Sendable (String) -> Void = { [weak self] msg in
+            Task { @MainActor [weak self] in
+                guard let self, self.state.phase == .running else { return }
+                self.lastUploadErrorAt = Date()
+                self.state.message = "上行失败：\(msg)，请检查上传地址"
+            }
+        }
+        if config.doUpload, let up = node.uploadUrl, !up.isEmpty,
+           let uploadURL = URL(string: SettingsStore.resolveUploadURL(up)) {
+            pump.startUpload(url: uploadURL, threads: config.threads, onError: onUploadError)
+        }
+    }
+
+    private var runningMessage: String {
+        config.targetBytes > 0 ? "正在消耗，到达目标自动停止" : "正在消耗，手动结束才停"
     }
 
     private func startTicker() {
@@ -145,7 +169,11 @@ final class ConsumeEngine: ObservableObject {
         state.avgMbps = avgOf(total)
         state.peakMbps = peakMbps
         if total > 0 && state.message.hasPrefix("连接失败") {
-            state.message = config.targetBytes > 0 ? "正在消耗，到达目标自动停止" : "正在消耗，手动结束才停"
+            state.message = runningMessage
+        }
+        if state.message.hasPrefix("上行失败"), let t = lastUploadErrorAt,
+           Date().timeIntervalSince(t) > 3 {
+            state.message = runningMessage
         }
 
         if config.targetBytes > 0 && total >= config.targetBytes {

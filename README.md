@@ -4,7 +4,7 @@
 
 - 应用名：流量消耗器
 - Bundle ID：`com.trafficlab.ios`
-- 版本：1.0.0（Build 100）
+- 版本：1.0.2（Build 102）
 - 技术栈：Swift 5 + SwiftUI + Combine + URLSession + Network / CoreTelephony / AVFoundation，无任何第三方依赖
 
 ---
@@ -13,18 +13,19 @@
 
 仓库已带工作流 [`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml)，每次推送到 `main` 或手动触发都会自动：
 
-1. 在 `macos-latest` 上选最新 Xcode；
-2. 用 `scripts/make_icon.py` 生成 App 图标（仓库不收二进制）；
-3. `xcodebuild` 编译 Release（关闭签名，产出未签名 `.app`）；
-4. 打包成 `TrafficLab-iOS-1.0.0-build100-unsigned.ipa`；
-5. 上传到 Actions Artifacts，并更新滚动发布页 **Releases → `ios-latest`**；
-6. 如果编译失败，自动开一个 Issue 贴上 `build.log` 尾部与报错行，方便直接定位。
+1. 在 `macos-15`（Xcode 16.x）上选最新 Xcode；
+2. `xcodebuild` 编译 Release（关闭签名，产出未签名 `.app`），构建时通过 `TL_SHARE_CODE="${{ secrets.TL_SHARE_CODE }}"` 把仓库 Secret 注入 Info.plist 的 `TLShareCode`；
+3. 打包成 `TrafficLab-iOS-1.0.2-build102-unsigned.ipa`；
+4. 上传到 Actions Artifacts，并更新滚动发布页 **Releases → `ios-latest`**；
+5. 如果编译失败，自动开一个 Issue 贴上 `build.log` 尾部与报错行，方便直接定位。
+
+> 仓库已改为不再保存访问密钥。**推送前请先在仓库 Settings → Secrets and variables → Actions 新建 Repository secret：`TL_SHARE_CODE`**（值为你的服务端 sharecode）。Secret 缺失时仍能编译，只是内置云端端点（节点同步 / 升级检查 / 归属查询 / 上传）自动停用。
 
 **拿 IPA 的两个入口**
 
 | 入口 | 地址 | 说明 |
 |---|---|---|
-| Releases | `https://github.com/jinxianlu124-bit/SpeedTestAPP/releases/tag/ios-latest` | 指向最新一次成功构建，`TrafficLab-iOS-*-unsigned.ipa` 可直接下载 |
+| Releases | `https://github.com/jinxianlu124-bit/SpeedTestApp/releases/tag/ios-latest` | 指向最新一次成功构建，`TrafficLab-iOS-*-unsigned.ipa` 可直接下载 |
 | Actions Artifacts | 仓库 **Actions → Build iOS IPA → 最近一次运行** | 每次构建独立保存 30 天 |
 
 **安装到 iPhone 14 Pro / iOS 26.3（未签名 IPA 必须自签）**
@@ -42,20 +43,17 @@
 
 ## 二、在 Mac 上用 Xcode 编译
 
-1. 克隆仓库后先生成图标（`.gitignore` 排除了 PNG）：
-   ```bash
-   python3 -m pip install --user pillow
-   python3 scripts/make_icon.py
-   ```
-2. 双击 `TrafficLab.xcodeproj`。
-3. Xcode 左侧选中工程 `TrafficLab` → TARGETS `TrafficLab` → **Signing & Capabilities**：
+1. 克隆仓库，直接双击 `TrafficLab.xcodeproj`（`AppIcon-1024.png` 已随仓库提交，不需要再生成）。
+   - 想换图标：`python3 -m pip install pillow && python3 scripts/make_icon.py` 会重新覆盖 `TrafficLab/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`。
+   - 本地构建拿不到仓库 Secret，`TL_SHARE_CODE` 为空：内置云端端点自动停用，节点仍可正常使用；需要节点同步 / 升级检查 / 上传时，在「设置」里填自己的地址，或在 Xcode 的 Build Settings 里给 `TL_SHARE_CODE` 加一个 User-Defined 值。
+2. Xcode 左侧选中工程 `TrafficLab` → TARGETS `TrafficLab` → **Signing & Capabilities**：
    - 勾选 `Automatically manage signing`
    - `Team` 选择你的 Apple ID（没有就点 `Add an Account` 登录，个人免费账号即可）
    - 如提示 Bundle ID 冲突，把 `com.trafficlab.ios` 改成 `com.你的名字.trafficlab`
-4. 数据线连接 iPhone，手机弹「信任此电脑」点信任；Xcode 顶部设备栏选择你的 iPhone。
-5. 首次真机运行前，在 iPhone 上打开 **设置 → 隐私与安全性 → 开发者模式** 并重启（iOS 16+ 必开）。
-6. 点 Xcode 左上角 ▶ 运行。首次安装后若提示「未受信任的开发者」，到 **设置 → 通用 → VPN 与设备管理** 里点你的 Apple ID → 信任。
-7. 免费个人账号签名的应用 **7 天过期**，到期后重新用 Xcode 运行一次即可。
+3. 数据线连接 iPhone，手机弹「信任此电脑」点信任；Xcode 顶部设备栏选择你的 iPhone。
+4. 首次真机运行前，在 iPhone 上打开 **设置 → 隐私与安全性 → 开发者模式** 并重启（iOS 16+ 必开）。
+5. 点 Xcode 左上角 ▶ 运行。首次安装后若提示「未受信任的开发者」，到 **设置 → 通用 → VPN 与设备管理** 里点你的 Apple ID → 信任。
+6. 免费个人账号签名的应用 **7 天过期**，到期后重新用 Xcode 运行一次即可。
 
 也可以命令行直接编译（不需要签名）：
 
@@ -85,7 +83,7 @@ xcodebuild -project TrafficLab.xcodeproj -scheme TrafficLab -configuration Relea
 | 切换网络自动重测 | ✅ | ✅ | NWPathMonitor 监听 Wi-Fi ↔ 移动数据，类型或本机 IP 变化即重新探测；20 秒总超时，失败清空旧值并提示 |
 | 内置升级检查 | ✅ | ⚠️ 仅检查 | iOS 不允许应用覆盖安装：比对 `version.json` → 弹出更新日志 → 「打开下载页」跳 Safari |
 | 夜间模式 | ✅ | ✅ | 系统色 + 自定义渐变卡片，深浅色自适应 |
-| 图标 | 旧图标 | 新图标 | 1024×1024 RGB 无透明通道，蓝→青渐变 + 速度表弧 + 闪电，由脚本生成 |
+| 图标 | 旧图标 | 新图标 | 1024×1024 RGB 无透明通道，蓝→青渐变 + 速度表弧 + 闪电；PNG 已入库，脚本仅用于重绘 |
 
 ---
 
@@ -102,13 +100,13 @@ xcodebuild -project TrafficLab.xcodeproj -scheme TrafficLab -configuration Relea
 
 ## 五、更新源（version.json）说明
 
-默认升级地址与安卓共用：
+默认升级地址与安卓共用同一个服务端，但**地址里的 `sharecode` 不再写进仓库**：CI 构建时由仓库 Secret `TL_SHARE_CODE` 注入 Info.plist，运行时拼成：
 
 ```
-https://trafficlab-upload.app.workbuddy.host/version.json?sharecode=BA5VVZVFQQ
+https://trafficlab-upload.app.workbuddy.host/version.json?sharecode=<注入的密钥>
 ```
 
-- 检查逻辑：`iosVersionCode ?? versionCode` 与工程的 `CURRENT_PROJECT_VERSION`（Build 号，当前 100）比较；大于才提示更新。因为内置 Build = 100 > 线上 versionCode 9，默认会提示「已是最新版本」。
+- 检查逻辑：`iosVersionCode ?? versionCode` 与工程的 `CURRENT_PROJECT_VERSION`（Build 号，当前 102）比较；大于才提示更新。因为内置 Build = 102 > 线上 versionCode 9，默认会提示「已是最新版本」。
 - 以后要给 iOS 推更新，可在 `version.json` 里追加可选字段：
 
 ```json
@@ -116,7 +114,7 @@ https://trafficlab-upload.app.workbuddy.host/version.json?sharecode=BA5VVZVFQQ
   "versionCode": 9,
   "versionName": "2.0.6",
   "iosVersionCode": 101,
-  "iosUrl": "https://github.com/jinxianlu124-bit/SpeedTestAPP/releases/tag/ios-latest",
+  "iosUrl": "https://github.com/jinxianlu124-bit/SpeedTestApp/releases/tag/ios-latest",
   "changelog": "更新说明",
   "apkUrl": "..."
 }
@@ -130,12 +128,12 @@ https://trafficlab-upload.app.workbuddy.host/version.json?sharecode=BA5VVZVFQQ
 ## 六、目录结构
 
 ```
-SpeedTestAPP/
+SpeedTestApp/
 ├── .github/workflows/build-ipa.yml  # 云端构建 → 打包未签名 IPA → Artifact + ios-latest Release
 ├── .gitignore
 ├── README.md
 ├── scripts/
-│   └── make_icon.py                 # 生成 1024×1024 App 图标（Pillow）
+│   └── make_icon.py                 # 重绘 1024×1024 App 图标（Pillow，可选）
 ├── TrafficLab.xcodeproj/
 │   ├── project.pbxproj
 │   └── xcshareddata/xcschemes/TrafficLab.xcscheme
@@ -144,15 +142,15 @@ SpeedTestAPP/
     ├── AppModel.swift               # 全局状态与动作（对应安卓 MainViewModel）
     ├── Info.plist                   # ATS 明文放行、后台音频、竖屏
     ├── Assets.xcassets/
-    │   ├── AppIcon.appiconset/      # Contents.json（PNG 由脚本生成）
+    │   ├── AppIcon.appiconset/      # Contents.json + AppIcon-1024.png（已入库）
     │   └── AccentColor.colorset/
     ├── Resources/nodes.json         # 内置节点（与安卓同源）
     ├── Core/
     │   ├── Models.swift             # Node / ConsumeState / ConsumeRecord / UpdateInfo…
-    │   ├── SettingsStore.swift      # UserDefaults 设置，内置端点常量
+    │   ├── SettingsStore.swift      # UserDefaults 设置，内置端点与密钥注入解析
     │   ├── RecordStore.swift        # JSONL 记录读写
     │   ├── NodeRepository.swift     # 节点合并与云端同步
-    │   ├── TrafficPump.swift        # 下行/上行泵（URLSession 并发）
+    │   ├── TrafficPump.swift        # 下行/上行泵（URLSession 并发，失败指数退避 + 连续失败熔断）
     │   ├── ConsumeEngine.swift      # 状态机 + 计量
     │   ├── PublicIpClient.swift     # 多源出口 IP 与归属探测
     │   ├── NetworkMonitor.swift     # NWPathMonitor + CoreTelephony + 本机 IP
@@ -175,7 +173,7 @@ SpeedTestAPP/
 - **消耗页**：蓝→青渐变 Hero 卡片（总流量大数字、状态胶囊、目标进度、三栏速度指标、已运行时间），下方依次是动作按钮、当前节点卡、参数卡（线程步进器 / 目标流量胶囊 / 上行开关）、当前网络卡、最近记录。运行中按钮变为「暂停 + 结束」，暂停后为「继续 + 结束本轮」，结束后为「再消耗一轮」。
 - **节点页**：顶部「同步云端 / 添加节点」，按运营商分组，每行开关 + 自建节点删除按钮。
 - **设置页**：云端配置（节点地址、升级地址 + 恢复内置）、版本升级、后台保活、清空记录、提示文案。
-- **图标**：蓝→青对角渐变底，速度表底环 + 青白渐变进度弧 + 末端发光圆点 + 白色闪电，玻璃质感。由 `scripts/make_icon.py` 纯代码绘制（3× 超采样后 LANCZOS 缩放），构建前自动生成 `AppIcon-1024.png`。
+- **图标**：蓝→青对角渐变底，速度表底环 + 青白渐变进度弧 + 末端发光圆点 + 白色闪电，玻璃质感。`AppIcon-1024.png` 由 `scripts/make_icon.py` 纯代码绘制（3× 超采样后 LANCZOS 缩放），已直接提交到仓库。
 
 ---
 
@@ -187,12 +185,15 @@ SpeedTestAPP/
 4. 点「暂停」→ 数字停住、按钮变「继续 / 结束本轮」→ 点「继续」→ 从原数值接着涨。
 5. 点「结束本轮」→ 状态变「已结束」，记录区出现一条记录，「累计」增加。
 6. 锁屏 1 分钟再点亮，回到应用，总流量应继续增长（后台保活开启时）。
-7. 设置页点「检查更新」应提示「当前已是最新版本 1.0.0」。
+7. 设置页点「检查更新」应提示「当前已是最新版本 1.0.2」（若该构建注入了密钥）。
 
 ---
 
 ## 九、已知事项
 
 - 工程源码在 Windows 上编写，已通过 Swift 语法解析检查与工程文件校验；实际编译由 GitHub Actions 的 macOS 环境完成，若报错会自动开 Issue 贴出日志。
+- **密钥安全**：`sharecode` 只存在于仓库 Secret `TL_SHARE_CODE` 与运行时的 Info.plist 中，源码、`nodes.json`、README 均不再出现。曾公开过的旧 sharecode 视为已泄露，建议在服务端轮换后同步更新 Secret。
+- **流量计量**：下行按实际收到的字节计数；上行只统计服务端返回 2xx 的请求，4xx/5xx、超时、断网不计入。
+- **失败退避**：下载失败按 0.05s → 5s 指数退避；每路连续失败 3 次且期间没有任何新增字节，判定节点不可用，自动结束本轮并在状态栏提示原因，不再空转刷请求。
 - `CTCarrier` 相关 API 在 iOS 16+ 标记为弃用（仅警告，不影响编译运行）。
 - 消耗会产生真实流量，请先确认套餐余量；仅用于自有网络与自有套餐自测，勿用于伪造流量或对第三方服务施压。

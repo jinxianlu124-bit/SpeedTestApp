@@ -31,16 +31,6 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -E "iphoneos|iphonesimulator" || true
 
-      - name: Generate app icon
-        run: |
-          set -euo pipefail
-          # 图标由脚本生成（仓库里不放二进制）；Pillow 装在临时 venv，避免污染系统 Python
-          python3 -m venv .icon-venv
-          . .icon-venv/bin/activate
-          python -m pip install --quiet --upgrade pip
-          python -m pip install --quiet pillow
-          python scripts/make_icon.py
-
       - name: Build (unsigned, Release)
         run: |
           set -o pipefail
@@ -56,6 +46,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             DEVELOPMENT_TEAM="" \
+            TL_SHARE_CODE="${{ secrets.TL_SHARE_CODE }}" \
             build 2>&1 | tee build.log
 
       - name: Package IPA
